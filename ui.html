@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Typography Style Sync</title>
+  <style>
+    /* ── Reset & Base ─────────────────────────────── */
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+      font-size: 12px;
+      color: #1e1e1e;
+      background: #fff;
+      height: 560px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    /* ── Scrollbar ─────────────────────────────────── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: #d4d4d4; border-radius: 3px; }
+    ::-webkit-scrollbar-thumb:hover { background: #a3a3a3; }
+
+    /* ── Utilities ─────────────────────────────────── */
+    .sr-only {
+      position: absolute; width: 1px; height: 1px;
+      padding: 0; margin: -1px; overflow: hidden;
+      clip: rect(0,0,0,0); white-space: nowrap; border: 0;
+    }
+
+    /* ── Screens ───────────────────────────────────── */
+    .screen { display: none; flex-direction: column; height: 100%; }
+    .screen.active { display: flex; }
+
+    /* ── Loading Screen ────────────────────────────── */
+    .screen-loading { align-items: center; justify-content: center; gap: 12px; }
+    .spinner {
+      width: 24px; height: 24px;
+      border: 3px solid #e5e5e5; border-top-color: #0d99ff;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    .loading-text { color: #525252; font-size: 12px; }
+
+    /* ── Empty Screen ──────────────────────────────── */
+    .screen-empty { align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+    .screen-empty .empty-icon { font-size: 32px; }
+    .screen-empty .empty-title { font-size: 13px; font-weight: 600; color: #1e1e1e; }
+    .screen-empty .empty-desc { font-size: 12px; color: #525252; line-height: 1.5; }
+
+    /* ── Error Screen ──────────────────────────────── */
+    .screen-error { align-items: center; justify-content: center; gap: 8px; padding: 24px; text-align: center; }
+    .screen-error .error-icon { font-size: 32px; }
+    .screen-error .error-title { font-size: 13px; font-weight: 600; color: #dc2626; }
+    .screen-error .error-desc { font-size: 12px; color: #525252; line-height: 1.5; }
+
+    /* ── Success Screen ────────────────────────────── */
+    .screen-success { padding: 0; }
+    .success-content { flex: 1; overflow-y: auto; padding: 20px 16px 12px; }
+    .success-title { font-size: 15px; font-weight: 700; color: #1e1e1e; }
+    .success-subtitle { font-size: 11px; color: #737373; margin-top: 2px; }
+    .success-styles-list {
+      margin-top: 12px; max-height: 220px; overflow-y: auto;
+      border: 1px solid #e5e5e5; border-radius: 6px;
+    }
+    .success-style-row {
+      display: flex; align-items: center; gap: 6px;
+      padding: 6px 10px; font-size: 12px; color: #1e1e1e;
+      border-bottom: 1px solid #f0f0f0;
+    }
+    .success-style-row:last-child { border-bottom: none; }
+    .success-style-row .check { color: #16a34a; font-size: 12px; flex-shrink: 0; }
+    .success-style-row .updated-badge {
+      font-size: 9px; color: #0d99ff; background: #eff6ff;
+      border-radius: 3px; padding: 1px 4px; margin-left: auto; flex-shrink: 0;
+    }
+    .success-style-row .skipped-badge {
+      font-size: 9px; color: #737373; background: #f5f5f5;
+      border-radius: 3px; padding: 1px 4px; margin-left: auto; flex-shrink: 0;
+    }
+    .failed-section {
+      margin-top: 8px; background: #fef2f2; border: 1px solid #fecaca;
+      border-radius: 6px; padding: 8px 10px; max-height: 80px; overflow-y: auto;
+    }
+    .failed-row {
+      font-size: 11px; color: #991b1b; padding: 3px 0;
+      border-bottom: 1px solid #fecaca;
+    }
+    .failed-row:last-child { border-bottom: none; }
+    .success-footer { border-top: 1px solid #e5e5e5; padding: 12px 16px; display: flex; flex-direction: column; gap: 6px; align-items: center; }
+
+    /* ── Inline spinner ────────────────────────────── */
+    .inline-spinner {
+      display: none; align-items: center; gap: 8px; padding: 8px 0;
+    }
+    .inline-spinner.visible { display: flex; }
+    .spinner-sm {
+      width: 14px; height: 14px;
+      border: 2px solid #e5e5e5; border-top-color: #0d99ff;
+      border-radius: 50%; animation: spin 0.8s linear infinite;
+    }
+
+    /* ── Main Content ──────────────────────────────── */
+    .main-content { flex: 1; overflow-y: auto; padding: 16px; display: flex; flex-direction: column; gap: 20px; }
+
+    /* ── Section Headers ───────────────────────────── */
+    .section-label {
+      font-size: 11px; font-weight: 600; text-transform: uppercase;
+      letter-spacing: 0.05em; color: #0d99ff; margin-bottom: 6px; padding-top: 4px;
+    }
+
+    /* ── Selects & Labels ──────────────────────────── */
+    label { display: block; font-size: 12px; color: #525252; font-weight: 500; }
+    select {
+      width: 100%; padding: 5px 8px; font-size: 12px;
+      border: 1px solid #d4d4d4; border-radius: 4px;
+      background: #fff; color: #1e1e1e; outline: none;
+      appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg width='10' height='6' xmlns='http://www.w3.org/2000/svg'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23737373'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 8px center;
+    }
+    select:focus { border-color: #0d99ff; box-shadow: 0 0 0 1px #0d99ff; }
+
+    /* ── Mapping Row ───────────────────────────────── */
+    .mapping-row { display: flex; align-items: center; gap: 8px; }
+    .mapping-row label { flex: 0 0 100px; margin: 0; }
+    .mapping-row .select-wrap { flex: 1; position: relative; }
+    .badge-auto {
+      display: inline-block; font-size: 9px; font-weight: 600;
+      color: #15803d; background: #dcfce7; border-radius: 3px;
+      padding: 1px 4px; margin-left: 4px; vertical-align: middle;
+    }
+    .badge-warn {
+      display: inline-block; font-size: 9px; font-weight: 600;
+      color: #92400e; background: #fef3c7; border-radius: 3px;
+      padding: 1px 4px; margin-left: 4px; vertical-align: middle;
+    }
+    select.warn-border { border-color: #f59e0b; }
+
+    /* ── Preview ───────────────────────────────────── */
+    .preview-header { display: flex; align-items: center; justify-content: space-between; }
+    .btn-link {
+      background: none; border: none; font-size: 11px;
+      color: #0d99ff; cursor: pointer; font-weight: 500; padding: 0;
+    }
+    .btn-link:hover { text-decoration: underline; }
+    .btn-link:focus-visible { outline: 2px solid #0d99ff; outline-offset: 2px; border-radius: 2px; }
+
+    .preview-box {
+      background: #fafafa; border: 1px solid #e5e5e5;
+      border-radius: 6px; padding: 8px; max-height: 260px; overflow-y: auto;
+    }
+    .token-row { padding: 4px 0; display: flex; flex-direction: column; gap: 1px; }
+    .token-row + .token-row { border-top: 1px solid #f0f0f0; }
+    .token-name { display: flex; align-items: center; gap: 4px; font-weight: 500; font-size: 12px; }
+    .token-detail { font-size: 11px; color: #525252; margin-left: 20px; }
+    .token-missing { font-size: 11px; color: #dc2626; margin-left: 20px; }
+
+    .skipped-divider {
+      text-align: center; font-size: 10px; color: #737373;
+      padding: 6px 0; border-top: 1px dashed #e5e5e5; margin-top: 4px;
+    }
+    .preview-summary { font-size: 11px; color: #525252; font-weight: 500; margin-top: 4px; }
+
+    /* ── Conflict Section ──────────────────────────── */
+    #conflict-section { display: none; }
+    #conflict-section.visible { display: block; }
+    .conflict-fieldset { border: none; padding: 0; }
+    .conflict-fieldset legend { font-size: 11px; font-weight: 600; color: #92400e; margin-bottom: 6px; }
+    .radio-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; cursor: pointer; }
+    .radio-row input[type="radio"] { accent-color: #0d99ff; margin: 0; }
+    .radio-row span { font-size: 12px; color: #1e1e1e; }
+
+    /* ── Footer ────────────────────────────────────── */
+    .footer { border-top: 1px solid #e5e5e5; padding: 12px 16px; background: #fff; flex-shrink: 0; }
+    .btn-primary {
+      width: 100%; padding: 8px 16px; font-size: 12px; font-weight: 600;
+      color: #fff; background: #0d99ff; border: none; border-radius: 6px;
+      cursor: pointer; transition: background 0.15s;
+    }
+    .btn-primary:hover { background: #0b85e0; }
+    .btn-primary:disabled { background: #d4d4d4; color: #a3a3a3; cursor: not-allowed; }
+    .btn-primary:focus-visible { outline: 2px solid #0d99ff; outline-offset: 2px; }
+    .btn-secondary {
+      width: 100%; padding: 8px 16px; font-size: 12px; font-weight: 500;
+      color: #0d99ff; background: transparent; border: 1px solid #0d99ff; border-radius: 6px;
+      cursor: pointer; margin-top: 8px;
+    }
+    .btn-secondary:hover { background: #eff6ff; }
+    .btn-secondary:focus-visible { outline: 2px solid #0d99ff; outline-offset: 2px; }
+    .disabled-reason { font-size: 11px; color: #737373; text-align: center; margin-top: 6px; }
+  </style>
+</head>
+<body>
+
+  <!-- ═══ ARIA Live Region ═══ -->
+  <div role="status" aria-live="polite" id="status-announcer" class="sr-only"></div>
+
+  <!-- ═══ SCREEN: Loading ═══ -->
+  <div id="screen-loading" class="screen screen-loading active" role="alert">
+    <div class="spinner" aria-hidden="true"></div>
+    <span class="loading-text">Reading variable collections…</span>
+  </div>
+
+  <!-- ═══ SCREEN: Empty ═══ -->
+  <div id="screen-empty" class="screen screen-empty">
+    <span class="empty-icon" aria-hidden="true">📭</span>
+    <span class="empty-title">No variable collections found</span>
+    <span class="empty-desc">This file doesn't contain any local variable collections with typography variables. Create variables for font family, size, weight, line height, and letter spacing to get started.</span>
+  </div>
+
+  <!-- ═══ SCREEN: Error ═══ -->
+  <div id="screen-error" class="screen screen-error">
+    <span class="error-icon" aria-hidden="true">⚠️</span>
+    <span class="error-title">Something went wrong</span>
+    <span class="error-desc" id="error-message">Could not read variables from this file.</span>
+    <button class="btn-primary" style="width:auto; margin-top:8px;" onclick="retryInit()">Retry</button>
+  </div>
+
+  <!-- ═══ SCREEN: Main ═══ -->
+  <div id="screen-main" class="screen">
+    <div class="main-content">
+
+      <!-- 1. Select Collection -->
+      <section>
+        <div class="section-label" id="collection-label-heading">1. Select Collection</div>
+        <label for="collection-select" class="sr-only">Variable Collection</label>
+        <select id="collection-select" aria-describedby="collection-label-heading">
+          <option value="" disabled selected>Select a collection…</option>
+        </select>
+        <div class="inline-spinner" id="collection-spinner">
+          <div class="spinner-sm" aria-hidden="true"></div>
+          <span style="font-size:11px; color:#737373;">Detecting properties…</span>
+        </div>
+      </section>
+
+      <!-- 2. Property Mapping -->
+      <section id="mapping-section" style="display:none;">
+        <div class="section-label">2. Property Mapping</div>
+        <div id="mapping-list" style="display:flex; flex-direction:column; gap:4px;">
+          <div class="mapping-row">
+            <label for="map-family">Family</label>
+            <div class="select-wrap">
+              <select id="map-family" disabled><option value="">—</option></select>
+            </div>
+          </div>
+          <div class="mapping-row">
+            <label for="map-size">Fontsize</label>
+            <div class="select-wrap">
+              <select id="map-size" disabled><option value="">—</option></select>
+            </div>
+          </div>
+          <div class="mapping-row">
+            <label for="map-weight">Fontweight</label>
+            <div class="select-wrap">
+              <select id="map-weight" disabled><option value="">—</option></select>
+            </div>
+          </div>
+          <div class="mapping-row">
+            <label for="map-lineheight">lineheight</label>
+            <div class="select-wrap">
+              <select id="map-lineheight" disabled><option value="">—</option></select>
+            </div>
+          </div>
+          <div class="mapping-row">
+            <label for="map-letterspacing">letterspacing</label>
+            <div class="select-wrap">
+              <select id="map-letterspacing" disabled><option value="">—</option></select>
+            </div>
+          </div>
+        </div>
+        <button class="btn-primary" id="btn-preview-tokens" style="margin-top:10px;" onclick="requestPreview()">Preview Tokens &#x2192;</button>
+      </section>
+
+      <!-- 3. Preview -->
+      <section id="preview-section" style="display:none;">
+        <div class="preview-header">
+          <div class="section-label" id="preview-label" style="margin-bottom:0;">2. Preview</div>
+          <div style="display:flex; gap:8px; align-items:center;">
+            <button class="btn-link" id="btn-edit-mapping">← Edit Mapping</button>
+            <button class="btn-link" id="btn-recalculate" title="Re-scan variables using the current mapping settings">↺ Recalculate</button>
+          </div>
+        </div>
+        <div class="preview-box" id="preview-box" role="region" aria-label="Token preview">
+          <div style="color:#737373; text-align:center; padding:16px;">Select a collection and map properties to preview tokens.</div>
+        </div>
+        <div class="preview-summary" id="preview-summary" aria-live="polite"></div>
+      </section>
+
+      <!-- 4. Conflict Management (conditionally visible) -->
+      <section id="conflict-section" role="group">
+        <fieldset class="conflict-fieldset">
+          <legend>⚠️ <span id="conflict-count">0</span> style(s) already exist</legend>
+          <div class="radio-row">
+            <input type="radio" name="conflict" id="conflict-skip" value="skip" checked>
+            <label for="conflict-skip"><span>Skip existing styles</span></label>
+          </div>
+          <div class="radio-row">
+            <input type="radio" name="conflict" id="conflict-overwrite" value="overwrite">
+            <label for="conflict-overwrite"><span>Overwrite existing styles</span></label>
+          </div>
+        </fieldset>
+      </section>
+
+    </div>
+
+    <!-- Footer -->
+    <div class="footer" id="main-footer" style="display:none;">
+      <button class="btn-primary" id="generate-btn" disabled>Generate Text Styles</button>
+      <div class="disabled-reason" id="disabled-reason"></div>
+    </div>
+  </div>
+
+  <!-- ═══ SCREEN: Success ═══ -->
+  <div id="screen-success" class="screen screen-success">
+    <div class="success-content">
+      <div class="success-title" id="success-title">0 styles synced</div>
+      <div class="success-subtitle">All styles are bound to their source variables</div>
+      <div class="success-styles-list" id="success-styles-list"></div>
+      <div class="failed-section" id="failed-section" style="display:none;"></div>
+    </div>
+    <div class="success-footer">
+      <button class="btn-primary" onclick="closePlugin()">Close</button>
+      <button class="btn-link" onclick="runAgain()">Run Again</button>
+    </div>
+  </div>
+
+<script>
+  // ═══════════════════════════════════════════════════
+  //  STATE
+  // ═══════════════════════════════════════════════════
+  let collectionsData = [];
+  let variablePathsForCollection = []; // [{id, name}] — leaf variable paths (last segment)
+  let validTokensData = [];
+  let previewDone = false;
+  let conflictsDetected = 0;
+
+  // ═══════════════════════════════════════════════════
+  //  DOM REFS
+  // ═══════════════════════════════════════════════════
+  const $loading       = document.getElementById('screen-loading');
+  const $empty         = document.getElementById('screen-empty');
+  const $error         = document.getElementById('screen-error');
+  const $main          = document.getElementById('screen-main');
+  const $success       = document.getElementById('screen-success');
+  const $announcer     = document.getElementById('status-announcer');
+
+  const $collectionSel = document.getElementById('collection-select');
+  const $mappingSection= document.getElementById('mapping-section');
+  const $previewSection= document.getElementById('preview-section');
+  const $previewBox    = document.getElementById('preview-box');
+  const $previewSummary= document.getElementById('preview-summary');
+  const $conflictSec   = document.getElementById('conflict-section');
+  const $conflictCount = document.getElementById('conflict-count');
+  const $generateBtn   = document.getElementById('generate-btn');
+  const $disabledReason= document.getElementById('disabled-reason');
+  const $errorMessage  = document.getElementById('error-message');
+  const $resultGrid    = document.getElementById('result-grid');
+  const $failedList    = document.getElementById('failed-list');
+
+  const mappingSelects = {
+    family:        document.getElementById('map-family'),
+    size:          document.getElementById('map-size'),
+    weight:        document.getElementById('map-weight'),
+    lineheight:    document.getElementById('map-lineheight'),
+    letterspacing: document.getElementById('map-letterspacing'),
+  };
+
+  document.getElementById('btn-recalculate').addEventListener('click', requestPreview);
+  document.getElementById('btn-edit-mapping').addEventListener('click', () => {
+    $previewSection.style.display = 'none';
+    $conflictSec.classList.remove('visible');
+    $mappingSection.style.display = 'block';
+    previewDone = false;
+    updateButtonState();
+  });
+
+  const $collSpinner = document.getElementById('collection-spinner');
+
+  $collectionSel.addEventListener('change', () => {
+    // Show inline spinner and ask backend for variables
+    $collSpinner.classList.add('visible');
+    $previewSection.style.display = 'none';
+    $mappingSection.style.display = 'none';
+    $conflictSec.classList.remove('visible');
+    previewDone = false;
+    updateButtonState();
+    parent.postMessage({ pluginMessage: { type: 'request-variables', collectionId: $collectionSel.value } }, '*');
+  });
+
+  $generateBtn.addEventListener('click', () => {
+    if ($generateBtn.disabled) return;
+    const conflictOption = document.querySelector('input[name="conflict"]:checked').value;
+    $generateBtn.disabled = true;
+    $generateBtn.textContent = 'Generating…';
+    $disabledReason.textContent = '';
+    parent.postMessage({ pluginMessage: { type: 'generate', tokens: validTokensData, conflictOption } }, '*');
+  });
+
+  // ═══════════════════════════════════════════════════
+  //  SCREEN SWITCHING
+  // ═══════════════════════════════════════════════════
+  function showScreen(id) {
+    [$loading, $empty, $error, $main, $success].forEach(s => s.classList.remove('active'));
+    document.getElementById(id).classList.add('active');
+  }
+
+  function announce(text) {
+    $announcer.textContent = '';
+    requestAnimationFrame(() => { $announcer.textContent = text; });
+  }
+
+  // ═══════════════════════════════════════════════════
+  //  RETRY / CLOSE / RESET
+  // ═══════════════════════════════════════════════════
+  function retryInit() {
+    showScreen('screen-loading');
+    parent.postMessage({ pluginMessage: { type: 'retry-init' } }, '*');
+  }
+  function closePlugin() {
+    parent.postMessage({ pluginMessage: { type: 'close' } }, '*');
+  }
+  function runAgain() {
+    showScreen('screen-loading');
+    parent.postMessage({ pluginMessage: { type: 'retry-init' } }, '*');
+  }
+
+  // ═══════════════════════════════════════════════════
+  //  POPULATE MAPPING SELECTS
+  // ═══════════════════════════════════════════════════
+  const heuristicKeywords = {
+    family:        ['family', 'fontfamily', 'font-family', 'typeface', 'font_family'],
+    size:          ['size', 'fontsize', 'font-size', 'font_size'],
+    weight:        ['weight', 'fontweight', 'font-weight', 'style', 'fontstyle', 'font_weight'],
+    lineheight:    ['lineheight', 'line-height', 'leading', 'line_height'],
+    letterspacing: ['letterspacing', 'letter-spacing', 'tracking', 'letter_spacing'],
+  };
+
+  function populateMappingSelects(leafNames) {
+    $collSpinner.classList.remove('visible');
+    let allAutoDetected = true;
+
+    for (const key in mappingSelects) {
+      const sel = mappingSelects[key];
+      sel.innerHTML = '<option value="">— Select —</option>';
+      sel.disabled = false;
+
+      leafNames.forEach(v => {
+        const opt = document.createElement('option');
+        opt.value = v.leafName;
+        opt.textContent = v.leafName;
+        sel.appendChild(opt);
+      });
+
+      // Try auto-detect
+      const keywords = heuristicKeywords[key];
+      let matched = false;
+      for (const v of leafNames) {
+        const lower = v.leafName.toLowerCase();
+        if (keywords.some(kw => lower === kw || lower.includes(kw))) {
+          sel.value = v.leafName;
+          matched = true;
+          break;
+        }
+      }
+
+      // Update the label badge
+      const row = sel.closest('.mapping-row');
+      const existingBadge = row.querySelector('.badge-auto, .badge-warn');
+      if (existingBadge) existingBadge.remove();
+
+      const badge = document.createElement('span');
+      if (matched) {
+        badge.className = 'badge-auto';
+        badge.textContent = 'Auto-detected';
+        sel.classList.remove('warn-border');
+      } else {
+        badge.className = 'badge-warn';
+        badge.textContent = 'Manual';
+        sel.classList.add('warn-border');
+        allAutoDetected = false;
+      }
+      row.querySelector('label').appendChild(badge);
+    }
+
+    // If ALL auto-detected → skip mapping, go directly to preview
+    if (allAutoDetected) {
+      $mappingSection.style.display = 'none';
+      document.getElementById('preview-label').textContent = '2. Preview';
+      requestPreview();
+    } else {
+      // Show mapping for manual intervention
+      $mappingSection.style.display = 'block';
+      document.getElementById('preview-label').textContent = '3. Preview';
+      updateButtonState();
+    }
+  }
+
+  // ═══════════════════════════════════════════════════
+  //  BUTTON STATE MANAGEMENT
+  // ═══════════════════════════════════════════════════
+  function updateButtonState() {
+    const $footer = document.getElementById('main-footer');
+    if (!previewDone) {
+      // No preview yet — hide footer entirely
+      $footer.style.display = 'none';
+      $generateBtn.disabled = true;
+      $disabledReason.textContent = '';
+      return;
+    }
+    // Preview done — show footer
+    $footer.style.display = 'block';
+    if (validTokensData.length === 0) {
+      $generateBtn.disabled = true;
+      $disabledReason.textContent = 'No valid tokens detected';
+      return;
+    }
+    $generateBtn.disabled = false;
+    $generateBtn.textContent = `Generate Text Styles (${validTokensData.length})`;
+    $disabledReason.textContent = '';
+  }
+
+  // ═══════════════════════════════════════════════════
+  //  REQUEST PREVIEW
+  // ═══════════════════════════════════════════════════
+  function requestPreview() {
+    const collectionId = $collectionSel.value;
+    if (!collectionId) return;
+
+    const mapping = {};
+    for (const key in mappingSelects) {
+      mapping[key] = mappingSelects[key].value.toLowerCase();
+    }
+
+    // Check all mappings have values
+    const emptyMappings = Object.values(mapping).some(v => !v);
+    if (emptyMappings) {
+      announce('Please map all 5 properties before previewing.');
+      return;
+    }
+
+    parent.postMessage({ pluginMessage: { type: 'request-preview', collectionId, mapping } }, '*');
+    $previewBox.innerHTML = '<div style="color:#737373; text-align:center; padding:16px;">Scanning…</div>';
+    $previewSection.style.display = 'block';
+    $mappingSection.style.display = 'none';
+  }
+
+  // ═══════════════════════════════════════════════════
+  //  MESSAGES FROM PLUGIN
+  // ═══════════════════════════════════════════════════
+  onmessage = (event) => {
+    const msg = event.data.pluginMessage;
+    if (!msg) return;
+
+    switch (msg.type) {
+
+      case 'init-data': {
+        collectionsData = msg.collections || [];
+        if (collectionsData.length === 0) {
+          showScreen('screen-empty');
+          announce('No variable collections found in this file.');
+        } else {
+          $collectionSel.innerHTML = '<option value="" disabled selected>Select a collection…</option>';
+          collectionsData.forEach(c => {
+            const opt = document.createElement('option');
+            opt.value = c.id;
+            opt.textContent = c.name;
+            $collectionSel.appendChild(opt);
+          });
+          showScreen('screen-main');
+          announce('Collections loaded. Select a collection to start.');
+        }
+        break;
+      }
+
+      case 'init-error': {
+        $errorMessage.textContent = msg.error || 'Could not read variables from this file.';
+        showScreen('screen-error');
+        announce('Error: ' + (msg.error || 'Could not read variables.'));
+        break;
+      }
+
+      case 'collection-variables': {
+        const leafNames = msg.leafNames || [];
+        $collSpinner.classList.remove('visible');
+        if (leafNames.length === 0) {
+          $previewBox.innerHTML = '<div style="color:#737373; text-align:center; padding:16px;">No grouped variables found in this collection.</div>';
+          $previewSection.style.display = 'block';
+          $mappingSection.style.display = 'none';
+        } else {
+          populateMappingSelects(leafNames);
+        }
+        break;
+      }
+
+      case 'preview-results': {
+        validTokensData = msg.validTokens || [];
+        const invalidTokens = msg.invalidTokens || [];
+        conflictsDetected = msg.conflictsCount || 0;
+        previewDone = true;
+
+        let html = '';
+
+        // Valid tokens
+        validTokensData.forEach(t => {
+          html += `<div class="token-row">
+            <div class="token-name"><span aria-hidden="true">✅</span> ${esc(t.name)}</div>
+            <div class="token-detail">${esc(t.resolvedPreview)}</div>
+          </div>`;
+        });
+
+        // Divider + skipped
+        if (invalidTokens.length > 0) {
+          html += '<div class="skipped-divider">Skipped (Incomplete tokens)</div>';
+          invalidTokens.forEach(t => {
+            const missing = t.missing.join(', ');
+            html += `<div class="token-row" aria-label="${esc(t.name)} — Skipped: Missing ${esc(missing)}">
+              <div class="token-name" style="color:#737373;"><span aria-hidden="true">❌</span> ${esc(t.name)}</div>
+              <div class="token-missing">Missing: ${esc(missing)}</div>
+            </div>`;
+          });
+        }
+
+        if (validTokensData.length === 0 && invalidTokens.length === 0) {
+          html = '<div style="color:#737373; text-align:center; padding:16px;">No grouped variable tokens found with this mapping.</div>';
+        }
+
+        $previewBox.innerHTML = html;
+        $previewSummary.textContent = `${validTokensData.length} valid token(s) ready to be created.`;
+
+        // Conflicts
+        if (conflictsDetected > 0) {
+          $conflictCount.textContent = conflictsDetected;
+          $conflictSec.classList.add('visible');
+        } else {
+          $conflictSec.classList.remove('visible');
+        }
+
+        $previewSection.style.display = 'block';
+        $mappingSection.style.display = 'none';
+        updateButtonState();
+        announce(`Preview complete: ${validTokensData.length} valid, ${invalidTokens.length} skipped.`);
+        break;
+      }
+
+      case 'generation-result': {
+        const { created, updated, skipped, failed, failedDetails, tokenResults } = msg;
+        const totalSynced = created + updated;
+
+        // Title
+        document.getElementById('success-title').textContent = `${totalSynced} style${totalSynced !== 1 ? 's' : ''} synced`;
+
+        // Build compact list
+        const $stylesList = document.getElementById('success-styles-list');
+        $stylesList.innerHTML = '';
+
+        if (tokenResults && tokenResults.length > 0) {
+          tokenResults.forEach(tr => {
+            let badge = '';
+            if (tr.status === 'created') badge = '<span class="check">✓</span>';
+            else if (tr.status === 'updated') badge = '<span class="check">✓</span>';
+            else if (tr.status === 'skipped') badge = '<span class="check" style="color:#737373;">–</span>';
+
+            let statusBadge = '';
+            if (tr.status === 'updated') statusBadge = '<span class="updated-badge">Updated</span>';
+            else if (tr.status === 'skipped') statusBadge = '<span class="skipped-badge">Skipped</span>';
+
+            $stylesList.innerHTML += `<div class="success-style-row">${badge} ${esc(tr.name)} ${statusBadge}</div>`;
+          });
+        }
+
+        // Failed section
+        const $failedSec = document.getElementById('failed-section');
+        if (failedDetails && failedDetails.length > 0) {
+          $failedSec.style.display = 'block';
+          $failedSec.innerHTML = failedDetails.map(f =>
+            `<div class="failed-row">❌ <strong>${esc(f.name)}</strong>: ${esc(f.reason)}</div>`
+          ).join('');
+        } else {
+          $failedSec.style.display = 'none';
+        }
+
+        showScreen('screen-success');
+        announce(`${totalSynced} styles synced. ${failed} failed.`);
+        break;
+      }
+    }
+  };
+
+  // ═══════════════════════════════════════════════════
+  //  HELPERS
+  // ═══════════════════════════════════════════════════
+  function esc(str) {
+    const d = document.createElement('div');
+    d.textContent = str || '';
+    return d.innerHTML;
+  }
+</script>
+</body>
+</html>
