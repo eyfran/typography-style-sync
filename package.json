@@ -1,7 +1,7 @@
 {
   "name": "Text-Variables-to-Styles",
   "version": "1.0.0",
-  "description": "Your Figma Plugin",
+  "description": "Figma plugin: creates text styles from your typography variables and keeps them linked.",
   "main": "code.js",
   "scripts": {
     "build": "tsc -p tsconfig.json",

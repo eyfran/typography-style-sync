@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Variables to Text Styles · todas las pantallas</title>
+<style>
+  html { background: #0f0f0e; color: #aeaaa2; font: 13px/1.5 system-ui, sans-serif; }
+  body { margin: 0; padding: 28px 24px 56px; }
+  h1 { color: #edebe6; font-size: 18px; font-weight: 600; margin: 0 0 4px; }
+  h2 { color: #edebe6; font-size: 14px; font-weight: 600; margin: 36px 0 14px; padding-top: 18px; border-top: 1px solid rgba(255,255,255,.09); }
+  p { margin: 0; max-width: 62ch; }
+  .row { display: flex; flex-wrap: wrap; gap: 28px 24px; }
+  figure { margin: 0; width: 342px; }
+  figcaption { margin-bottom: 10px; min-height: 58px; }
+  figcaption b { display: block; color: #edebe6; font-weight: 600; }
+  iframe { display: block; width: 342px; height: 668px; border: 0; border-radius: 13px; }
+</style>
+</head>
+<body>
+<h1>Variables to Text Styles · todas las pantallas</h1>
+<p>Cada ventana es el plugin de verdad funcionando con datos de ejemplo. Se puede hacer clic en ellas.</p>
+<div id="out"></div>
+
+<script>
+  // Each tile loads preview.html (the plugin UI plus sample data) and, if needed, clicks its way to a state.
+  const wait = (ms) => new Promise(r => setTimeout(r, ms));
+  const SECTIONS = [
+    ['Recorrido normal', [
+      { t: 'Cargando', n: 'Lo primero que se ve mientras lee el archivo.', c: 'loading' },
+      { t: 'Paso 2 · Revisión, todo nuevo', n: 'Si encuentra las cinco propiedades, entra aquí directamente.', c: 'normal' },
+      { t: 'Paso 3 · Hecho', n: 'Con la prueba de un estilo y sus cinco variables enlazadas.', c: 'normal', run: async d => { d.getElementById('create').click(); } },
+    ]],
+    ['Cuando ya hay estilos con el mismo nombre', [
+      { t: 'Revisión con estilos existentes', n: 'Los nuevos arriba. La elección, fija encima del botón.', c: 'conflicts' },
+      { t: 'Eligiendo «Link them too»', n: 'El botón cambia y avisa de lo que pasa con los valores actuales.', c: 'conflicts', run: async d => { const r = d.querySelector('input[value=overwrite]'); r.checked = true; r.dispatchEvent(new Event('change')); } },
+      { t: 'Hecho, creando y enlazando', n: 'Cuatro creados y diecisiete enlazados.', c: 'conflicts', run: async d => { const r = d.querySelector('input[value=overwrite]'); r.checked = true; r.dispatchEvent(new Event('change')); d.getElementById('create').click(); } },
+    ]],
+    ['Paso 1 · Variables (solo aparece si hace falta)', [
+      { t: 'Varias colecciones, sin elegir', n: 'El botón está apagado y dice por qué.', c: 'two' },
+      { t: 'Una propiedad sin encontrar', n: 'Marca en amarillo la que falta y el botón espera.', c: 'manual' },
+      { t: 'Todo encontrado', n: 'Se llega pulsando «Change» desde la revisión.', c: 'normal', run: async d => { d.getElementById('rv-change').click(); } },
+    ]],
+    ['Cuando algo va mal', [
+      { t: 'Archivo sin variables de tipografía', n: 'Dice qué falta y deja volver a comprobar.', c: 'empty' },
+      { t: 'Error al leer', n: 'Aclara que no se cambió nada en el archivo.', c: 'error' },
+      { t: 'Hecho, con un fallo', n: 'Dice cuál falló, por qué y cómo arreglarlo.', c: 'fail', run: async d => { d.getElementById('create').click(); } },
+    ]],
+  ];
+
+  const out = document.getElementById('out');
+  for (const [title, tiles] of SECTIONS) {
+    const h = document.createElement('h2'); h.textContent = title; out.appendChild(h);
+    const row = document.createElement('div'); row.className = 'row'; out.appendChild(row);
+    for (const tile of tiles) {
+      const fig = document.createElement('figure');
+      const cap = document.createElement('figcaption');
+      const b = document.createElement('b'); b.textContent = tile.t;
+      cap.append(b, tile.n);
+      const frame = document.createElement('iframe');
+      frame.title = tile.t;
+      frame.loading = 'eager';
+      frame.src = 'preview.html?embed&case=' + tile.c;
+      fig.append(cap, frame); row.appendChild(fig);
+      if (tile.run) frame.addEventListener('load', async () => {
+        // Wait until the plugin has left its loading screen, then act.
+        for (let i = 0; i < 80; i++) {
+          await wait(100);
+          const ui = frame.contentDocument.getElementById('ui');
+          const d = ui && ui.contentDocument;
+          const on = d && d.querySelector('.screen.on');
+          if (on && on.id !== 's-loading') { await wait(150); await tile.run(d); return; }
+        }
+      });
+    }
+  }
+</script>
+</body>
+</html>

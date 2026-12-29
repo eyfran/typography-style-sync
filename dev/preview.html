@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Variables to Text Styles · preview without Figma</title>
+<style>
+  html { background: #0f0f0e; color: #aeaaa2; font: 13px/1.5 system-ui, sans-serif; }
+  body { margin: 0; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+  nav { display: flex; gap: 12px; flex-wrap: wrap; }
+  nav a { color: #edebe6; }
+  .win { width: 340px; border: 1px solid rgba(255,255,255,.09); border-radius: 13px; overflow: hidden; box-shadow: 0 28px 64px -12px rgba(0,0,0,.7); background: #1f1f1e; }
+  .chrome { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 14px; border-bottom: 1px solid rgba(255,255,255,.09); color: #edebe6; font-weight: 600; }
+  .chrome img { width: 20px; height: 20px; }
+  iframe { display: block; width: 340px; height: 620px; border: 0; }
+  .embed body { padding: 0; }
+  .embed nav { display: none; }
+  .embed .win { box-shadow: none; }
+</style>
+</head>
+<body>
+<nav>Sample data:
+  <a href="?case=normal">normal</a>
+  <a href="?case=two">two collections</a>
+  <a href="?case=manual">manual</a>
+  <a href="?case=conflicts">conflicts</a>
+  <a href="?case=fail">fail</a>
+  <a href="?case=empty">empty</a>
+  <a href="?case=error">error</a>
+</nav>
+<div class="win">
+  <div class="chrome"><img src="../assets/icon.svg" alt="">Variables to Text Styles</div>
+  <iframe id="ui" src="../ui.html" title="Plugin interface"></iframe>
+</div>
+
+<script>
+  // Stands in for code.ts: answers the interface's messages with sample data.
+  const params = new URLSearchParams(location.search);
+  const scenario = params.get('case') || 'normal';
+  if (params.has('embed')) document.documentElement.classList.add('embed');   // used by gallery.html
+  const frame = document.getElementById('ui');
+  const reply = (message, delay = 250) => setTimeout(() => frame.contentWindow.postMessage({ pluginMessage: message }, '*'), delay);
+
+  const SCALE = [
+    ['Display/displayLarge', 'Zilla Slab', 700, 57, 64, -0.25], ['Display/displayMedium', 'Zilla Slab', 700, 45, 52, -0.5],
+    ['Display/displaySmall', 'Zilla Slab', 700, 36, 44, -0.25], ['Headline/headlineLarge', 'Zilla Slab', 700, 32, 40, 0],
+    ['Headline/headlineMedium', 'Inter', 400, 28, 36, 0], ['Headline/headlineSmall', 'Inter', 400, 24, 32, 0],
+    ['Title/titleLarge', 'Inter', 500, 22, 28, 0], ['Title/titleMedium', 'Inter', 500, 16, 24, 0.15],
+    ['Title/titleSmall', 'Inter', 500, 14, 20, 0.1], ['Body/bodyLarge', 'Inter', 400, 16, 24, 0],
+    ['Body/bodyLargeEmphasized', 'Inter', 700, 16, 24, 0], ['Body/bodyMedium', 'Inter', 400, 14, 20, 0],
+    ['Body/bodyMediumEmphasized', 'Inter', 700, 14, 20, 0], ['Body/bodySmall', 'Inter', 400, 12, 16, 0],
+    ['Body/bodySmallEmphasized', 'Inter', 700, 12, 16, 0], ['Label/labelLarge', 'Inter', 500, 14, 20, 0.1],
+    ['Label/labelLargeEmphasized', 'Inter', 700, 14, 20, 0.1], ['Label/labelMedium', 'Inter', 500, 12, 16, 0.5],
+    ['Label/labelMediumEmphasized', 'Inter', 700, 12, 16, 0.5], ['Caption/caption', 'Inter', 400, 11, 16, 0.4],
+    ['Caption/overline', 'Inter', 600, 11, 16, 1],
+  ];
+  const NEW = new Set(['Display/displayMedium', 'Display/displaySmall', 'Title/titleMedium', 'Body/bodyMedium']);
+  const existsAlready = (name) => ['normal', 'two', 'manual'].includes(scenario) ? false : !NEW.has(name);
+  const tokens = () => SCALE.map(([name, family, weight, size, lineheight, letterspacing]) => ({
+    name, values: { family, weight, size, lineheight, letterspacing }, exists: existsAlready(name),
+    familyId: 'f', sizeId: 's', weightId: 'w', lineheightId: 'l', letterspacingId: 't',
+  }));
+  const LEAVES = ['fontFamily', 'fontWeight', 'fontSize', 'lineHeight', scenario === 'manual' ? 'kerning' : 'letterSpacing', 'paragraphSpacing'];
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data && event.data.pluginMessage;
+    if (!msg || event.source !== frame.contentWindow) return;
+
+    if (msg.type === 'retry-init') init();
+    if (msg.type === 'close') alert('The plugin would close here.');
+    if (msg.type === 'request-variables') reply({ type: 'collection-variables', leafNames: LEAVES.map(leafName => ({ id: leafName, name: 'x/' + leafName, leafName })) });
+    if (msg.type === 'request-preview') {
+      const validTokens = tokens();
+      reply({ type: 'preview-results', validTokens, invalidTokens: [{ name: 'Label/labelSmall', missing: ['lineheight'] }, { name: 'Family', missing: ['family', 'size', 'weight', 'lineheight', 'letterspacing'] }], conflictsCount: validTokens.filter(t => t.exists).length, requestId: msg.requestId });
+    }
+    if (msg.type === 'generate') {
+      const results = [], failedDetails = [];
+      const writes = msg.tokens.filter(t => !(t.exists && msg.conflictOption === 'skip'));
+      writes.forEach((token, i) => reply({ type: 'generation-progress', done: i + 1, total: writes.length }, 150 * (i + 1)));
+      msg.tokens.forEach((token) => {
+        if (token.exists && msg.conflictOption === 'skip') results.push({ name: token.name, status: 'skipped' });
+        else if (scenario === 'fail' && token.name === 'Title/titleMedium') failedDetails.push({ name: token.name, reason: "Inter 500 isn't available in this file. Install the font and run again." });
+        else results.push({ name: token.name, status: token.exists ? 'updated' : 'created' });
+      });
+      const count = (status) => results.filter(r => r.status === status).length;
+      reply({ type: 'generation-result', created: count('created'), updated: count('updated'), skipped: count('skipped'), failed: failedDetails.length, failedDetails, tokenResults: results }, 150 * writes.length + 250);
+    }
+  });
+
+  function init() {
+    if (scenario === 'loading') return;   // never answers: keeps the loading screen up
+    if (scenario === 'error') return reply({ type: 'init-error', error: 'Figma did not answer in time' }, 900);
+    if (scenario === 'empty') return reply({ type: 'init-data', collections: [] }, 900);
+    const collections = [{ id: 'c1', name: 'Typography' }];
+    if (scenario === 'two') collections.push({ id: 'c2', name: 'Typography · Web' });
+    reply({ type: 'init-data', collections }, 900);
+  }
+  frame.addEventListener('load', init);
+</script>
+</body>
+</html>

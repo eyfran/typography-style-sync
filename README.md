@@ -1,40 +1,57 @@
-Below are the steps to get your plugin running. You can also find instructions at:
+<img src="assets/icon.svg" width="64" height="64" alt="">
 
-  https://www.figma.com/plugin-docs/plugin-quickstart-guide/
+# Variables to Text Styles
 
-This plugin template uses Typescript and NPM, two standard tools in creating JavaScript applications.
+A Figma plugin that creates text styles from your typography variables and leaves them linked. Change a variable and the style changes with it.
 
-First, download Node.js which comes with NPM. This will allow you to install TypeScript and other
-libraries. You can find the download link here:
+Figma lets you store typography as variables (family, weight, size, line height, letter spacing), but it has no way to turn them into text styles in bulk. Doing it by hand means opening every style and binding its five properties one by one. This plugin reads the variables and does the binding for you.
 
-  https://nodejs.org/en/download/
+Status: v1, in testing.
 
-Next, install TypeScript using the command:
+## How it works
 
-  npm install -g typescript
+1. **Variables.** Choose the variable collection. The plugin matches the five properties by name. If it finds all five, it goes straight to the review; if not, you pick the missing ones from a list of the variables that exist in the file.
+2. **Review.** Every style is shown in its own typeface with its real values, marked as new or already existing. Groups that are missing a property are listed with what is missing and are left out.
+3. **Done.** A report per style: created, linked, kept or failed, with the reason.
 
-Finally, in the directory of your plugin, get the latest type definitions for the plugin API by running:
+If some styles already exist, you choose whether to leave them as they are or link them too. Linking keeps the style and binds its five properties to the variables. The button always says how many styles it is about to create.
 
-  npm install --save-dev @figma/plugin-typings
+## What it expects
 
-If you are familiar with JavaScript, TypeScript will look very familiar. In fact, valid JavaScript code
-is already valid Typescript code.
+Variables grouped by style, with the property as the last segment of the name:
 
-TypeScript adds type annotations to variables. This allows code editors such as Visual Studio Code
-to provide information about the Figma API while you are writing code, as well as help catch bugs
-you previously didn't notice.
+```
+Display/displaySmall/fontFamily
+Display/displaySmall/fontWeight
+Display/displaySmall/fontSize
+Display/displaySmall/lineHeight
+Display/displaySmall/letterSpacing
+```
 
-For more information, visit https://www.typescriptlang.org/
+The group (`Display/displaySmall`) becomes the name of the text style. Property names do not have to be these exact ones: anything that reads like `family`, `weight`, `size`, `leading` or `tracking` is detected, and the rest can be mapped by hand.
 
-Using TypeScript requires a compiler to convert TypeScript (code.ts) into JavaScript (code.js)
-for the browser to run.
+## Limits
 
-We recommend writing TypeScript code using Visual Studio code:
+- Typography only: it does not touch colour, spacing or effects.
+- Local variables only, not variables from a published library.
+- With several modes, the preview and the font loading use the first mode. The styles are bound to the variables, so they follow whatever mode is active.
+- The preview draws each style in its own font only if that font is installed on your computer. Otherwise it uses the interface font at the same weight. The styles created in Figma are not affected.
 
-1. Download Visual Studio Code if you haven't already: https://code.visualstudio.com/.
-2. Open this directory in Visual Studio Code.
-3. Compile TypeScript to JavaScript: Run the "Terminal > Run Build Task..." menu item,
-    then select "npm: watch". You will have to do this again every time
-    you reopen Visual Studio Code.
+## Install
 
-That's it! Visual Studio Code will regenerate the JavaScript file every time you save.
+The plugin is not on Figma Community. To run it from this repository you need the Figma desktop app and Node.js.
+
+```
+npm install
+npm run build
+```
+
+Then, in Figma: **Plugins → Development → Import plugin from manifest…** and choose `manifest.json` in this folder.
+
+## Develop
+
+- `code.ts` talks to Figma: reads variables, creates the styles and binds them.
+- `ui.html` is the whole interface, in one file with no dependencies.
+- `npm run watch` rebuilds `code.js` on every change.
+- `dev/preview.html` opens the interface in a browser with sample data, without Figma. Serve the folder (for example `python3 -m http.server`) and add `?case=` with `normal`, `two`, `manual`, `conflicts`, `fail`, `empty` or `error`.
+- `assets/` holds the icon: `icon.svg` for documentation and `icon-128.png` for the Community listing.

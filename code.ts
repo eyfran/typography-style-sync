@@ -1,8 +1,8 @@
 // ════════════════════════════════════════════════════════
-//  Typography Style Sync — Figma Plugin (code.ts)
+//  Variables to Text Styles — Figma Plugin (code.ts)
 // ════════════════════════════════════════════════════════
 
-figma.showUI(__html__, { width: 340, height: 560 });
+figma.showUI(__html__, { width: 340, height: 620 });
 
 // ── Init ─────────────────────────────────────────────
 async function init() {
@@ -111,6 +111,9 @@ figma.ui.onmessage = async (msg: any) => {
       const validTokens: any[] = [];
       const invalidTokens: any[] = [];
 
+      const existingStyles = await figma.getLocalTextStylesAsync();
+      const existingNames = new Set(existingStyles.map(s => s.name));
+
       for (const groupName of Object.keys(groups).sort()) {
         const vars = groups[groupName];
         const token: TypographicToken = { name: groupName, variables: {} };
@@ -148,6 +151,9 @@ figma.ui.onmessage = async (msg: any) => {
           validTokens.push({
             name: groupName,
             resolvedPreview,
+            // Separate values so the UI can draw each style in its own type.
+            values: { family: familyVal, size: sizeVal, weight: weightVal, lineheight: lhVal, letterspacing: lsVal },
+            exists: existingNames.has(groupName),
             familyId: token.variables.family!.id,
             sizeId: token.variables.size!.id,
             weightId: token.variables.weight!.id,
@@ -159,15 +165,10 @@ figma.ui.onmessage = async (msg: any) => {
         }
       }
 
-      // Check for existing style conflicts
-      const existingStyles = await figma.getLocalTextStylesAsync();
-      const existingNames = new Set(existingStyles.map(s => s.name));
-      let conflictsCount = 0;
-      for (const t of validTokens) {
-        if (existingNames.has(t.name)) conflictsCount++;
-      }
+      const conflictsCount = validTokens.filter(t => t.exists).length;
 
-      figma.ui.postMessage({ type: 'preview-results', validTokens, invalidTokens, conflictsCount });
+      // requestId lets the UI ignore an answer to a mapping it has already changed.
+      figma.ui.postMessage({ type: 'preview-results', validTokens, invalidTokens, conflictsCount, requestId: msg.requestId });
     } catch (err: any) {
       figma.ui.postMessage({ type: 'init-error', error: err?.message || String(err) });
     }
@@ -194,6 +195,11 @@ figma.ui.onmessage = async (msg: any) => {
     const failedDetails: { name: string; reason: string }[] = [];
     const tokenResults: { name: string; status: string }[] = [];
 
+    // Progress counts only the styles that will actually be written, not the ones kept.
+    const total = conflictOption === 'skip'
+      ? tokens.filter((t: any) => !existingStyles.some(s => s.name === t.name)).length
+      : tokens.length;
+    let done = 0;
     for (const tokenData of tokens) {
       try {
         let style = existingStyles.find(s => s.name === tokenData.name);
@@ -203,6 +209,9 @@ figma.ui.onmessage = async (msg: any) => {
           tokenResults.push({ name: tokenData.name, status: 'skipped' });
           continue;
         }
+
+        done++;
+        figma.ui.postMessage({ type: 'generation-progress', done, total });
 
         let isNew = false;
         if (!style) {
@@ -222,7 +231,7 @@ figma.ui.onmessage = async (msg: any) => {
 
         if (!familyVar || !sizeVar || !weightVar || !lhVar || !lsVar) {
           failed++;
-          failedDetails.push({ name: tokenData.name, reason: 'One or more variables could not be resolved.' });
+          failedDetails.push({ name: tokenData.name, reason: 'One of its variables no longer exists. Check the collection and run again.' });
           continue;
         }
 
@@ -239,7 +248,7 @@ figma.ui.onmessage = async (msg: any) => {
             await figma.loadFontAsync({ family: 'Inter', style: 'Regular' });
           } catch {
             failed++;
-            failedDetails.push({ name: tokenData.name, reason: `Font "${familyVal} ${weightVal}" not available and fallback failed.` });
+            failedDetails.push({ name: tokenData.name, reason: `${familyVal} ${weightVal} isn't available in this file. Install the font and run again.` });
             continue;
           }
         }
@@ -261,7 +270,7 @@ figma.ui.onmessage = async (msg: any) => {
 
       } catch (err: any) {
         failed++;
-        failedDetails.push({ name: tokenData.name, reason: err?.message || 'Unknown error' });
+        failedDetails.push({ name: tokenData.name, reason: err?.message || 'Figma could not write this style. Run again.' });
       }
     }
 
